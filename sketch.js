@@ -13,7 +13,7 @@ let centerLine;
 let carWidth;
 let carHeight;
 let lightSize;
-
+let frame;
 function setup() {
   createCanvas(windowWidth, windowHeight);
   calculateDimensions();
@@ -77,28 +77,33 @@ function calculateDimensions() {
   lightSize = 50 * scaleFactor;
 }
 
-function draw() {
-  background(220);
+frame = 0;
 
+function draw() {
+  background(0);
+  frameRate = 60;
+  light();
   drawRoad();
+
+  frame++;
+
+  if (frame % 500 < 380) {
+    green = true;
+  }
+  else {
+    green = false;
+  }
 
   for (let vehicle of vehicles) {
     vehicle.action();
   }
-
-  // 1% chance per frame to affect one random car
-  if (vehicles.length > 0 && random(100) < 1) {
-    let chosen = random(vehicles);
-    chosen.randomAction();
-  }
-
-  light();
 }
+
 
 function drawRoad() {
   // Road surface
   fill(55);
-  
+
   rect(0, roadTop, width, roadHeight);
 
   // Dashed center divider
@@ -172,7 +177,7 @@ function light() {
     xSpeed = 0;
   }
 
-  
+
   circle(width / 2, max(lightSize + 10, roadTop / 2), lightSize * 2);
 }
 
@@ -216,7 +221,7 @@ class Vehicle {
 
   display() {
     fill(this.c);
-    
+
     let w = carWidth;
     let h = carHeight;
     let s = w / 60;
@@ -238,43 +243,37 @@ class Vehicle {
     }
   }
 
+
   move() {
+    // Stop immediately when the light is red
+    if (green === false) {
+      this.currentSpeed = 0;
+      return;
+    }
+
     let targetSpeed = xSpeed;
-    let closestGap = Infinity;
 
-    // Find the nearest car ahead in the same lane direction
+    // Check every other vehicle
     for (let other of vehicles) {
-      if (other === this) continue;
-      if (other.direction !== this.direction) continue;
+      if (other !== this && other.direction === this.direction) {
+        let distance;
 
-      let distance;
+        if (this.direction === 1) {
+          distance = other.x - this.x;
+        } else {
+          distance = this.x - other.x;
+        }
 
-      if (this.direction === 1) {
-        distance = (other.x - this.x + width) % width;
-      } else {
-        distance = (this.x - other.x + width) % width;
-      }
-
-      if (distance > 0) {
-        let gap = distance - carWidth;
-
-        if (gap >= 0 && gap < closestGap) {
-          closestGap = gap;
+        if (distance > 0 && distance < carWidth + 100) {
+          targetSpeed = 2;
         }
       }
     }
 
-    // Slow down when another car is close ahead
-    if (closestGap < 100) {
-      targetSpeed = max(0, xSpeed * closestGap / 100);
-    }
+    // Gradually change speed
+    this.currentSpeed = lerp(this.currentSpeed, targetSpeed, 0.08);
 
-    this.currentSpeed = lerp(
-      this.currentSpeed,
-      targetSpeed,
-      0.08
-    );
-
+    // Move in the correct direction
     if (this.direction === 1) {
       this.x += this.currentSpeed;
 
@@ -290,19 +289,36 @@ class Vehicle {
     }
   }
 
+  speedUp() {
+    this.currentSpeed += 1;
+    this.currentSpeed = min(this.currentSpeed, 12);
+  }
+
+  speedDown() {
+    this.currentSpeed -= 1;
+    this.currentSpeed = max(this.currentSpeed, 0);
+  }
+
   action() {
     this.move();
     this.display();
+
+    // 1% chance of a random action
+    if (random(100) < 1) {
+      this.randomAction();
+    }
   }
 
   randomAction() {
     let choice = floor(random(3));
 
     if (choice === 0) {
-      this.currentSpeed += 1;
-    } else if (choice === 1) {
-      this.currentSpeed = max(0, this.currentSpeed - 1);
-    } else {
+      this.speedUp();
+    }
+    else if (choice === 1) {
+      this.speedDown();
+    }
+    else {
       this.c = color(
         random(255),
         random(255),
@@ -310,4 +326,5 @@ class Vehicle {
       );
     }
   }
+
 }
