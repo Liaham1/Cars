@@ -18,7 +18,7 @@ function setup() {
   createCanvas(windowWidth, windowHeight);
   calculateDimensions();
 
-  let carCount = 20;
+  let carCount = 30;
 
   for (let i = 0; i < carCount; i++) {
     let direction = round(random(1));
